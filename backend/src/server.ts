@@ -187,11 +187,13 @@ const server = app.listen(PORT, () => {
   // Periodic sweep: archive agents inactive for >30 minutes, every 5 minutes
   setInterval(() => {
     try {
-      const archivedIds = archiveInactiveAgents(30);
-      for (const id of archivedIds) {
+      const archived = archiveInactiveAgents(30);
+      for (const { id, title, lastHeartbeat } of archived) {
         const agent = getAgent(id);
         if (agent) broadcast("agent-updated", agent);
-        logger.info(`Auto-archived inactive agent: ${id}`);
+        // warn, not info: the default level is warn, and an unexplained archive needs a trace
+        // (2026-11-14: four live agents archived at the moment of a power cut, no record of why).
+        logger.warn({ agentId: id, title, lastHeartbeat }, "Auto-archived inactive agent");
       }
     } catch (err) {
       logger.error({ err }, "Error in archive sweep");

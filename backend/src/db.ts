@@ -1196,13 +1196,13 @@ export function touchAgentHeartbeat(agentId: string) {
   db.prepare(`UPDATE agents SET last_update_at = datetime('now') WHERE id = ?`).run(agentId);
 }
 
-export function archiveInactiveAgents(inactiveMinutes: number = 30): string[] {
+export function archiveInactiveAgents(inactiveMinutes: number = 30): { id: string; title: string | null; lastHeartbeat: string }[] {
   const db = getDb();
 
   // Find agents that are active/idle but haven't been heard from in > N minutes
   // Skip agents that have pending messages or unread updates (using denormalized columns)
   const findInactive = db.prepare(`
-    SELECT a.id FROM agents a
+    SELECT a.id, a.title, a.last_update_at FROM agents a
     WHERE a.status IN ('active', 'idle', 'working', 'waiting-for-input')
       AND a.last_update_at < datetime('now', ? || ' minutes')
       AND a.pending_message_count = 0
@@ -1213,11 +1213,12 @@ export function archiveInactiveAgents(inactiveMinutes: number = 30): string[] {
   `);
 
   const transaction = db.transaction(() => {
-    const inactive = findInactive.all(`-${inactiveMinutes}`) as { id: string }[];
+    const inactive = findInactive.all(`-${inactiveMinutes}`) as { id: string; title: string | null; last_update_at: string }[];
     for (const agent of inactive) {
       archiveOne.run(agent.id);
     }
-    return inactive.map((a) => a.id);
+    // The archive overwrites last_update_at, so hand back the heartbeat it had for the log.
+    return inactive.map((a) => ({ id: a.id, title: a.title, lastHeartbeat: a.last_update_at }));
   });
 
   return transaction();
