@@ -363,9 +363,17 @@ function recordAction(agentId, type) {
   actionCooldowns.set(agentId, { lastAction: Date.now(), type });
 }
 
+// The limit is meant to stop a crash loop, so only recent attempts count. Before 2026-12-06 the
+// count never reset: months of routine one-off recoveries left every agent at 3/3, and after a
+// power cut the watchdog archived the whole fleet at boot instead of resuming any of it.
+const RECOVERY_WINDOW_MS = 6 * 60 * 60 * 1000;
+
 function getRecoveryCount(agent) {
   try {
-    return JSON.parse(agent.metadata || '{}').recovery_count || 0;
+    const meta = JSON.parse(agent.metadata || '{}');
+    const last = Date.parse(meta.last_recovery_at || '');
+    if (!last || Date.now() - last > RECOVERY_WINDOW_MS) return 0;
+    return meta.recovery_count || 0;
   } catch {
     return 0;
   }
