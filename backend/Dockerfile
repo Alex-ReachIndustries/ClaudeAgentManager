@@ -6,6 +6,9 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
+# The container has no GPU, so skip onnxruntime-node's CUDA download. Its GitHub release asset
+# returns 404 since 2026-12, which failed npm install and with it every uncached backend build.
+ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 RUN npm install
 COPY tsconfig.json ./
 COPY src/ ./src/

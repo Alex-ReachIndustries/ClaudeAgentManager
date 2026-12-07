@@ -1296,6 +1296,10 @@ router.post("/:id/resume", (req: Request, res: Response) => {
 
     // Set agent status back to active (will be updated when it reconnects)
     updateAgent(id, { status: "active" });
+    // Refresh the heartbeat too. Otherwise last_update_at stays as old as the archive, and the
+    // 30-minute archive sweep can re-archive the agent before it reconnects. The launcher's reconcile
+    // then kills its new window. That happened to AIGP Sonnet A 17s after a post-reboot resume (2026-12-06).
+    touchAgentHeartbeat(id);
 
     // A resumed session starts with a fresh context — re-deliver the full rules
     // with its first message instead of the compact reminder.
